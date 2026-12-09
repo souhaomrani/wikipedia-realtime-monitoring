@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+checkpoints/
+spark-warehouse/
+*.log
+.DS_Store
+data/*.jsonl
+!data/sample_edits.jsonl
