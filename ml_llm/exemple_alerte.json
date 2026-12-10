@@ -1,0 +1,21 @@
+{
+  "alert_id": "exemple-1",
+  "alert_type": "isolation_forest",
+  "score": 0.2174,
+  "wiki": "frwiki",
+  "event_time": "2026-12-02T07:43:46Z",
+  "server_url": "https://fr.wikipedia.org",
+  "title": "Millicom",
+  "namespace": 0,
+  "type": "edit",
+  "user": "~2026-63129-09",
+  "is_bot": false,
+  "is_anonymous": true,
+  "is_minor": false,
+  "length_old": 37415,
+  "length_new": 43344,
+  "length_delta": 5929,
+  "rev_old": 241171646,
+  "rev_new": 241866227,
+  "comment": "Ajout du Pérou (première implantation cédée à Nextel en 2006, rachat de Nextel Perú par Entel en 2013, rachat d'Entel Perú et Americatel Perú par Millicom en décembre 2026), participation d'Atlas portée à 49,5 % et projet de franchissement des 50 %, mise à jour de l'infobox et du tableau des implantations"
+}
