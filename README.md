@@ -20,9 +20,10 @@ docker compose logs -f producer
 - Kafka UI: http://localhost:8085 (topics, messages, consumer lag)
 - Kafka from your PC: `localhost:9092`; from a container: `kafka:29092`
 - MongoDB: `mongodb://localhost:27017`
+- Spark (part 2): `docker compose --profile spark up -d --build spark`
 - Local LLM (part 3): `docker compose --profile llm up -d`, then `docker exec -it ollama ollama pull llama3.2:3b`
 
-Stop: `docker compose down` (add `-v` to also delete Kafka and MongoDB data).
+Stop: `docker compose --profile spark down` (for a full reset, also run `docker compose --profile spark down -v && rm -rf checkpoints/spark`).
 
 ## Ingestion (part 1)
 
@@ -42,14 +43,63 @@ Run only one producer at a time: stop the Docker one (`docker compose stop produ
 
 The message format is in [docs/message_format.md](docs/message_format.md).
 
-## Failure demo
+## Processing (part 2)
+
+Start Spark with Docker (no local Java/PySpark needed):
 
 ```bash
-python ingestion/inject_failure.py duplicate          # same event twice → suppressed by event_id
-python ingestion/inject_failure.py late --minutes 10  # late event → dropped by the watermark
+docker compose up -d kafka kafka-init kafka-ui mongodb
+docker compose --profile spark up -d --build spark
+docker compose logs -f spark
 ```
 
-Kill and restart: stop the Spark job, restart it; it resumes from its checkpoint and Kafka replays what it missed.
+Feed recorded edits to test offline (press Ctrl+C after ~20s):
+
+```bash
+docker compose run --rm --no-deps producer replay /data/sample_edits.jsonl --speed 5
+```
+
+Check MongoDB outputs (`window_stats` and `alerts`) and the Kafka `alerts` topic:
+
+```bash
+docker compose --profile spark exec spark python /app/check_output.py
+docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server kafka:29092 --topic alerts --from-beginning --max-messages 5 --timeout-ms 4000
+```
+
+The baseline Isolation Forest model is at `spark/models/isolation_forest.joblib` (trained with `spark/train_baseline.py`; replace it with the final model from part 3).
+
+Upgrading from an older local run:
+- `dropDuplicatesWithinWatermark(["event_id"])` changes the Spark state schema; keep old checkpoints separate and point `CHECKPOINT_DIR` to a fresh path (replay from `--starting-offsets earliest` if you need to rebuild window stats).
+- Kafka now writes to `/var/lib/kafka/data` (`KAFKA_LOG_DIRS`); migrate logs before recreating an older Kafka container if you want to keep prior local data, or run `docker compose --profile spark down -v && rm -rf checkpoints/spark` for a clean start.
+
+## Failure demo
+
+Using Docker (after a few seconds of traffic so the 2-minute watermark has moved forward):
+
+```bash
+# duplicate -> alerts=1 AND total_edits in check_output.py increases by only 1
+docker compose run --rm -T --no-deps --entrypoint python producer inject_failure.py duplicate
+
+# late event (10 min old) -> alerts=0
+docker compose run --rm -T --no-deps --entrypoint python producer inject_failure.py late --minutes 10
+
+# check totals / one event_id in MongoDB
+docker compose --profile spark exec spark python /app/check_output.py
+docker compose --profile spark exec spark python /app/check_output.py --event-id <EVENT_ID>
+
+# kill and restart -> resumes from checkpoints/spark
+docker kill spark
+docker compose run --rm -T --no-deps --entrypoint python producer inject_failure.py duplicate
+docker start spark
+```
+
+Or from your PC:
+
+```bash
+python ingestion/inject_failure.py duplicate
+python ingestion/inject_failure.py late --minutes 10
+```
 
 ## Repository layout
 

@@ -21,6 +21,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"        # topics are created by kafka-init only
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_LOG_RETENTION_HOURS: 168                  # 7 days of log: Spark can replay after a crash
     volumes:
       - kafka-data:/var/lib/kafka/data
@@ -87,8 +88,27 @@ services:
     volumes:
       - ollama-data:/root/.ollama
 
-  # Person 2: the Spark job runs from your PC (pyspark, as in the course notebooks),
-  # reading Kafka at localhost:9092. A spark service can be added here later.
+  # Person 2: run from your PC (localhost:9092) or via Docker: docker compose --profile spark up -d
+  spark:
+    build: ./spark
+    container_name: spark
+    profiles: ["spark"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DB: ${MONGO_DB:-wikipedia_monitoring}
+      CHECKPOINT_DIR: ${CHECKPOINT_DIR:-/checkpoints/spark}
+      MODEL_PATH: ${MODEL_PATH:-/app/models/isolation_forest.joblib}
+      SPARK_STARTING_OFFSETS: ${SPARK_STARTING_OFFSETS:-latest}
+    volumes:
+      - ./checkpoints:/checkpoints
+      - ./spark/models:/app/models:ro
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      mongodb:
+        condition: service_started
+    restart: unless-stopped
 
 volumes:
   kafka-data:
