@@ -1,0 +1,10 @@
+{
+  "modifications": 10000,
+  "taille_test": 3000,
+  "taux_annulation": 0.0197,
+  "roc_auc": 0.7077,
+  "average_precision": 0.0975,
+  "taux_alertes": 0.0507,
+  "precision_alertes": 0.0921,
+  "rappel_alertes": 0.2373
+}
